@@ -3,12 +3,12 @@
     "name": "Eight Sleep",
     "codeowners": ["@lukas-clarke"],
     "config_flow": true,
-    "documentation": "https://github.com/lukas-clarke/eight_sleep",
+    "documentation": "https://github.com/shenxn/eight_sleep",
     "integration_type": "hub",
     "iot_class": "cloud_polling",
-    "issue_tracker": "https://github.com/lukas-clarke/eight_sleep/issues",
+    "issue_tracker": "https://github.com/shenxn/eight_sleep/issues",
     "loggers": ["pyEight"],
     "requirements": [],
-    "version": "1.0.26"
+    "version": "1.0.27"
 
 }

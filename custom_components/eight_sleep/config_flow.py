@@ -27,7 +27,7 @@ from homeassistant.helpers.selector import (
 from .pyEight.eight import EightSleep
 from .pyEight.exceptions import RequestError
 from .pyEight.household import EightHousehold
-from .const import DOMAIN
+from .const import CONF_REGION, DOMAIN, REGION_CHINA, REGION_GLOBAL
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -40,6 +40,15 @@ STEP_USER_DATA_SCHEMA = vol.Schema(
         ),
         vol.Required(CONF_PASSWORD): TextSelector(
             TextSelectorConfig(type=TextSelectorType.PASSWORD)
+        ),
+        vol.Required(CONF_REGION, default=REGION_GLOBAL): SelectSelector(
+            SelectSelectorConfig(
+                options=[
+                    {"value": REGION_GLOBAL, "label": "Global (8slp.net)"},
+                    {"value": REGION_CHINA, "label": "China (8slp.net.cn)"},
+                ],
+                mode="dropdown",
+            )
         ),
         vol.Optional(CONF_CLIENT_ID): TextSelector(
             TextSelectorConfig(type=TextSelectorType.TEXT)
@@ -66,6 +75,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Create an EightSleep client from user provided config."""
         client_id = config.get(CONF_CLIENT_ID)
         client_secret = config.get(CONF_CLIENT_SECRET)
+        region = config.get(CONF_REGION, REGION_GLOBAL)
 
         return EightSleep(
             config[CONF_USERNAME],
@@ -75,6 +85,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             client_secret,
             client_session=async_get_clientsession(self.hass),
             httpx_client=get_async_client(self.hass),
+            region=region,
         )
 
     async def _fetch_devices(self) -> dict[str, str]:

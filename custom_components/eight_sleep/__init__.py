@@ -39,7 +39,7 @@ from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
 )
 
-from .const import DOMAIN, NAME_MAP
+from .const import CONF_REGION, DOMAIN, NAME_MAP, REGION_GLOBAL
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -65,6 +65,7 @@ CONFIG_SCHEMA = vol.Schema(
             {
                 vol.Required(CONF_USERNAME): cv.string,
                 vol.Required(CONF_PASSWORD): cv.string,
+                vol.Optional(CONF_REGION, default=REGION_GLOBAL): cv.string,
                 vol.Optional(CONF_CLIENT_ID): cv.string,
                 vol.Optional(CONF_CLIENT_SECRET): cv.string,
             }
@@ -134,6 +135,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         device_id = entry.data[CONF_DEVICE_ID]
     else:
         device_id = None
+    region = entry.data.get(CONF_REGION, REGION_GLOBAL)
     eight = EightSleep(
         entry.data[CONF_USERNAME],
         entry.data[CONF_PASSWORD],
@@ -143,6 +145,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         client_session=async_get_clientsession(hass),
         httpx_client=get_async_client(hass),
         device_id=device_id,
+        region=region,
     )
     # Authenticate, build sensors
     try:

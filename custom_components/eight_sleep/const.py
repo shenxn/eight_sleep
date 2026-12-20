@@ -4,6 +4,10 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 
 DOMAIN = "eight_sleep"
 
+CONF_REGION = "region"
+REGION_GLOBAL = "global"
+REGION_CHINA = "china"
+
 
 class NameMapEntity:
     def __init__(

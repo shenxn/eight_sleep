@@ -13,6 +13,7 @@
           "client_id": "Client Id",
           "client_secret": "Client Secret",
           "password": "Password",
+          "region": "Region",
           "username": "Username"
         }
       },

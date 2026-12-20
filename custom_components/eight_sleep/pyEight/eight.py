@@ -16,6 +16,7 @@ from dateutil import parser
 import logging
 from typing import Any
 import time
+from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -30,6 +31,8 @@ from .constants import (
     CLIENT_API_URL,
     APP_API_URL,
     DEFAULT_API_HEADERS,
+    REGION_GLOBAL,
+    REGION_ENDPOINTS,
     TOKEN_TIME_BUFFER_SECONDS,
     RAW_TO_CELSIUS_MAP,
     RAW_TO_FAHRENHEIT_MAP,
@@ -60,10 +63,13 @@ class EightSleep:
         httpx_client: httpx.AsyncClient | None = None,
         check_auth: bool = False,
         device_id: str | None = None,
+        region: str = REGION_GLOBAL,
     ) -> None:
         """Initialize eight sleep class."""
         self._email = email
         self._password = password
+        self._region = region if region in REGION_ENDPOINTS else REGION_GLOBAL
+        self._endpoints = REGION_ENDPOINTS[self._region]
         # If client_id isn't set, use the default value
         if not client_id:
             client_id = KNOWN_CLIENT_ID
@@ -288,6 +294,30 @@ class EightSleep:
         except ValueError:
             raise ValueError(f"Unsupported date string format: {datetime_str}")
 
+    def _resolve_url(self, url: str) -> str:
+        """Translate default global API URLs to the configured region endpoints."""
+        if self._region == REGION_GLOBAL:
+            return url
+        if url.startswith(CLIENT_API_URL):
+            return self._endpoints["client_api_url"] + url[len(CLIENT_API_URL):]
+        if url.startswith(APP_API_URL):
+            return self._endpoints["app_api_url"] + url[len(APP_API_URL):]
+        if url.startswith(AUTH_URL):
+            return self._endpoints["auth_url"] + url[len(AUTH_URL):]
+        return url
+
+    def _apply_region_headers(self, headers: dict[str, Any], url: str) -> None:
+        """Keep Host/:authority headers aligned with the resolved regional URL."""
+        if self._region == REGION_GLOBAL:
+            return
+        host = urlparse(url).netloc
+        if not host:
+            return
+        if "host" in headers:
+            headers["host"] = host
+        if ":authority" in headers:
+            headers[":authority"] = host
+
     async def _get_auth(self) -> Token:
         data = {
             "client_id": self._client_id,
@@ -301,7 +331,7 @@ class EightSleep:
             self._httpx_client = httpx.AsyncClient()
 
         response = await self._httpx_client.post(
-            AUTH_URL,
+            self._resolve_url(AUTH_URL),
             headers=DEFAULT_AUTH_HEADERS,
             json=data,
             timeout=DEFAULT_TIMEOUT,
@@ -401,12 +431,13 @@ class EightSleep:
         if user is None:
             return False
 
-        url = f"{APP_API_URL}v1/users/{user.user_id}/audio/player"
+        url = self._resolve_url(f"{APP_API_URL}v1/users/{user.user_id}/audio/player")
 
         # Direct request, not api_request(): a 404 here means "no speaker",
         # which api_request() would log at ERROR every call.
         token_data = await self.token
         headers = dict(DEFAULT_API_HEADERS)
+        self._apply_region_headers(headers, url)
         headers["authorization"] = f"Bearer {token_data.bearer_token}"
 
         assert self._api_session
@@ -622,11 +653,15 @@ class EightSleep:
     ) -> Any:
         """Make api request with 401 retry."""
 
+        url = self._resolve_url(url)
+
         current_headers: dict[str, Any] # Define type for current_headers
         if input_headers is not None:
-            current_headers = input_headers
+            current_headers = dict(input_headers)
         else:
             current_headers = dict(DEFAULT_API_HEADERS) # Use a copy
+
+        self._apply_region_headers(current_headers, url)
 
         # Ensure token is fresh and add to headers for this attempt
         # self.token property handles its own refresh if expired before this call
@@ -674,7 +709,7 @@ class EightSleep:
                 )
                 if (
                     method.upper() == "GET"
-                    and url.startswith(APP_API_URL + "v2/users/")
+                    and url.startswith(self._endpoints["app_api_url"] + "v2/users/")
                     and url.endswith("/alarms")
                     and EightUser._is_subscription_required_error(error)
                 ):
